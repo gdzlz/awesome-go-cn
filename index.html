@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>币安永续合约资金费率查询</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0b1629 0%, #0f213e 50%, #0b1629 100%);
+      color: #e4e8f1;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .container {
+      width: min(1100px, 92vw);
+      margin: 32px auto 48px;
+      background: rgba(13, 22, 41, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      font-size: 28px;
+      letter-spacing: 0.5px;
+      color: #79a8ff;
+    }
+
+    p.description {
+      margin-top: 0;
+      margin-bottom: 18px;
+      color: #c3d0ea;
+      line-height: 1.6;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px 18px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-weight: 600;
+      color: #dce5f7;
+    }
+
+    input[type="text"],
+    input[type="date"] {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #f7f9ff;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="date"]:focus {
+      border-color: #79a8ff;
+      box-shadow: 0 0 0 3px rgba(121, 168, 255, 0.25);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(135deg, #1f8fff, #6c6cff);
+      color: #f7f9ff;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      transition: transform 0.1s ease, filter 0.2s ease;
+    }
+
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    .status {
+      margin: 10px 0 16px;
+      min-height: 22px;
+      color: #cdd8f0;
+      font-size: 15px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.04);
+      color: #9eb9ff;
+      font-weight: 700;
+    }
+
+    tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .table-wrapper {
+      max-height: 480px;
+      overflow: auto;
+      border-radius: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .helper {
+      color: #9bb1d6;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>币安永续合约资金费率查询</h1>
+    <p class="description">选择日期范围并输入币对（例如 <strong>ETHUSDT</strong>），即可拉取币安合约资金费率历史记录，并可下载为 CSV 文件。</p>
+    <form id="query-form">
+      <label>
+        合约交易对
+        <input id="symbol" type="text" name="symbol" value="ETHUSDT" placeholder="如：ETHUSDT" required />
+        <span class="helper">仅支持永续合约交易对，自动转换为大写。</span>
+      </label>
+      <label>
+        起始日期
+        <input id="start-date" type="date" required />
+      </label>
+      <label>
+        结束日期
+        <input id="end-date" type="date" required />
+      </label>
+      <div class="actions">
+        <button type="submit" id="fetch-btn">查询资金费率</button>
+        <button type="button" id="download-btn" disabled>下载 CSV</button>
+      </div>
+    </form>
+    <div class="status" id="status"></div>
+    <div class="table-wrapper" id="table-wrapper" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th>时间 (UTC)</th>
+            <th>资金费率</th>
+            <th>币对</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // 预填最近 7 天范围，方便快速查询
+    (function presetDates() {
+      const today = new Date();
+      const end = today.toISOString().slice(0, 10);
+      const startDate = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
+      const start = startDate.toISOString().slice(0, 10);
+      document.getElementById('start-date').value = start;
+      document.getElementById('end-date').value = end;
+    })();
+
+    const form = document.getElementById('query-form');
+    const statusEl = document.getElementById('status');
+    const tbody = document.getElementById('table-body');
+    const tableWrapper = document.getElementById('table-wrapper');
+    const downloadBtn = document.getElementById('download-btn');
+    const fetchBtn = document.getElementById('fetch-btn');
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.style.color = isError ? '#ff9f9f' : '#cdd8f0';
+    }
+
+    function buildUrl(symbol, startTime, endTime, fromId) {
+      const url = new URL('https://fapi.binance.com/fapi/v1/fundingRate');
+      url.searchParams.set('symbol', symbol);
+      url.searchParams.set('startTime', startTime);
+      url.searchParams.set('endTime', endTime);
+      url.searchParams.set('limit', '1000');
+      if (fromId) {
+        url.searchParams.set('fromId', fromId);
+      }
+      return url.toString();
+    }
+
+    async function fetchFundingRates(symbol, startTime, endTime) {
+      let allRows = [];
+      let fromId = undefined;
+
+      while (true) {
+        const url = buildUrl(symbol, startTime, endTime, fromId);
+        const response = await fetch(url);
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`接口返回错误：${response.status} ${response.statusText} - ${errorText}`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) break;
+
+        allRows = allRows.concat(data);
+        const last = data[data.length - 1];
+        const lastTime = Number(last.fundingTime);
+
+        // Binance supports pagination via fundingRateId. Use it when available to avoid duplicates.
+        if (last.fundingRateId) {
+          fromId = Number(last.fundingRateId) + 1;
+        } else {
+          // Fallback: advance by 1ms after the last funding time.
+          const nextStart = lastTime + 1;
+          if (nextStart > endTime) break;
+          startTime = nextStart;
+        }
+
+        // Safety guard to avoid endless loops
+        if (allRows.length > 10000) {
+          throw new Error('返回数据超过 10,000 条，请缩小日期范围。');
+        }
+      }
+
+      return allRows;
+    }
+
+    function renderTable(rows) {
+      tbody.innerHTML = '';
+      rows.forEach((row) => {
+        const tr = document.createElement('tr');
+        const time = new Date(row.fundingTime);
+        const fundingRate = Number(row.fundingRate).toFixed(6);
+        tr.innerHTML = `
+          <td>${time.toISOString().replace('T', ' ').slice(0, 19)}</td>
+          <td>${fundingRate}</td>
+          <td>${row.symbol}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      tableWrapper.hidden = rows.length === 0;
+    }
+
+    function downloadCsv(rows) {
+      const header = ['fundingTime(UTC)', 'fundingRate', 'symbol'];
+      const lines = [header.join(',')];
+      rows.forEach((row) => {
+        const time = new Date(row.fundingTime).toISOString();
+        lines.push([time, row.fundingRate, row.symbol].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const now = new Date();
+      a.download = `${rows[0]?.symbol || 'FUNDING'}_${now.toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function validateDateRange(start, end) {
+      if (!start || !end) return '请填写起始和结束日期。';
+      if (end < start) return '结束日期必须不早于起始日期。';
+      return '';
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const rawSymbol = document.getElementById('symbol').value.trim();
+      const startDate = document.getElementById('start-date').value;
+      const endDate = document.getElementById('end-date').value;
+      const symbol = rawSymbol.toUpperCase();
+
+      const validationError = validateDateRange(startDate, endDate);
+      if (validationError) {
+        setStatus(validationError, true);
+        return;
+      }
+
+      const startTime = new Date(`${startDate}T00:00:00Z`).getTime();
+      const endTime = new Date(`${endDate}T23:59:59Z`).getTime();
+
+      setStatus('正在请求数据，请稍候...');
+      fetchBtn.disabled = true;
+      downloadBtn.disabled = true;
+
+      try {
+        const rows = await fetchFundingRates(symbol, startTime, endTime);
+        if (rows.length === 0) {
+          setStatus('未找到数据，请检查币对是否正确或调整日期范围。', true);
+          renderTable([]);
+          return;
+        }
+        renderTable(rows);
+        setStatus(`已获取 ${rows.length} 条资金费率记录。`);
+        downloadBtn.disabled = false;
+        downloadBtn.onclick = () => downloadCsv(rows);
+      } catch (error) {
+        console.error(error);
+        setStatus(error.message || '请求失败，请稍后再试。', true);
+        renderTable([]);
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
